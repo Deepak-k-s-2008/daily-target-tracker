@@ -26,8 +26,14 @@ import { ActivityHeatmap } from './components/ActivityHeatmap';
 import { PersonalRecords } from './components/PersonalRecords';
 import { ManageExercisesDrawer } from './components/ManageExercisesDrawer';
 import { SettingsModal } from './components/SettingsModal';
+import { InstallAppModal } from './components/InstallAppModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ToastContainer } from './components/Toast';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 export function App() {
   const [state, setState] = useState<AppState>(() => loadState());
@@ -36,6 +42,15 @@ export function App() {
   const [focusExerciseId, setFocusExerciseId] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true
+    );
+  });
   const [fullDayBurstKey, setFullDayBurstKey] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<{
@@ -56,6 +71,31 @@ export function App() {
   useEffect(() => {
     saveState(state);
   }, [state]);
+
+  // Listen for native PWA install prompt & installed events
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setDeferredPrompt(null);
+      setIsStandalone(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleNativeInstall = useCallback(async () => {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+  }, [deferredPrompt]);
 
   const pushToast = useCallback(
     (
@@ -701,6 +741,14 @@ export function App() {
             exerciseCount: activeExercises.length,
             loggedDays: Object.keys(state.logs).length,
           }}
+        />
+
+        <InstallAppModal
+          open={installOpen}
+          onClose={() => setInstallOpen(false)}
+          canPromptNative={Boolean(deferredPrompt)}
+          isStandalone={isStandalone}
+          onTriggerNativeInstall={handleNativeInstall}
         />
 
         <ConfirmModal

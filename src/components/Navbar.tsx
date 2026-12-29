@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Download,
   Flame,
   Settings,
   SlidersHorizontal,
@@ -21,6 +22,8 @@ interface NavbarProps {
   onChangeView: (view: 'today' | 'analytics') => void;
   onOpenManage: () => void;
   onOpenSettings: () => void;
+  showInstallButton?: boolean;
+  onOpenInstall?: () => void;
 }
 
 export function Navbar({
@@ -33,6 +36,8 @@ export function Navbar({
   onChangeView,
   onOpenManage,
   onOpenSettings,
+  showInstallButton = false,
+  onOpenInstall,
 }: NavbarProps) {
   const isToday = isTodayKey(selectedDate);
 
@@ -152,6 +157,20 @@ export function Navbar({
               );
             })}
           </div>
+
+          {showInstallButton && onOpenInstall && (
+            <motion.button
+              type="button"
+              id="btn-install-app"
+              whileTap={{ scale: 0.94 }}
+              onClick={onOpenInstall}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-400/12 px-3 text-xs font-semibold text-emerald-200 transition hover:border-emerald-300/55 hover:bg-emerald-400/20"
+              title="Install Daily Target Tracker App"
+            >
+              <Download className="h-3.5 w-3.5 text-emerald-300" />
+              <span className="hidden md:inline">Install</span>
+            </motion.button>
+          )}
 
           <motion.button
             type="button"
